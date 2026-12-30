@@ -1,4 +1,4 @@
-# Descartável: roda só na branch prova/read-aloud do fork, para provar o app no macOS e no Windows.
+# Descartável: roda só na branch prova/read-aloud do fork, para provar o app no macOS e no Windows. 3ª rodada: só macOS.
 name: prova read-aloud
 on:
   push:
