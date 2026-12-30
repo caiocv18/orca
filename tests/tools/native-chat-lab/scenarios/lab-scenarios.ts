@@ -75,6 +75,25 @@ function historyScenario(turns: number): LabScenario['play'] {
 export const LAB_SCENARIOS: readonly LabScenario[] = [
   { id: 'empty', label: 'Empty', description: 'A new chat', play: async () => {} },
   {
+    id: 'ler',
+    label: 'Ler',
+    description: 'TEMPORARIO',
+    play: (chat) =>
+      chat.instantly(async () => {
+        await chat.user('What changed?', (turn) =>
+          turn.say(
+            '## Result\n\nI fixed **two** files and ran 412 tests in 3.5 seconds:\n\n- `src/orders/total.ts:12` now rounds once, at the end\n- The flush handler no longer waits for a chat that is already closed\n\n```ts\nconst secret = 1\n```\n\nLatency went from 340 ms to under 200 ms. Do you want me to open the pull request now?'
+          )
+        )
+        await chat.user('Anything left?', (turn) =>
+          turn.say('Nothing is left. All the tests pass, and the build is green.')
+        )
+        await chat.user('E em português?', (turn) =>
+          turn.say('Corrigi os dois arquivos e rodei 412 testes em 3,5 segundos. Você quer que eu abra o PR agora?')
+        )
+      })
+  },
+  {
     id: 'short',
     label: 'Short',
     description: 'One question and answer',

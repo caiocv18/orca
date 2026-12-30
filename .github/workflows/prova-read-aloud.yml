@@ -1,0 +1,43 @@
+# Descartável: roda só na branch prova/read-aloud do fork, para provar o app no macOS e no Windows.
+name: prova read-aloud
+on:
+  push:
+    branches: [prova/read-aloud]
+permissions:
+  contents: read
+concurrency:
+  group: prova-read-aloud
+  cancel-in-progress: true
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+          - os: macos-15-intel
+          - os: windows-2025
+          - os: windows-2025
+            conta: 王伟
+          - os: windows-11-arm
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      PROVA_CONTA: ${{ matrix.conta }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: electron
+      - run: node prova/read-aloud.mjs
+        shell: bash
+        timeout-minutes: 30
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: prova-${{ matrix.os }}${{ matrix.conta && '-conta' || '' }}
+          path: prova/saida
+          retention-days: 5

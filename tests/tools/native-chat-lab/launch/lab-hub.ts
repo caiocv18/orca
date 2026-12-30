@@ -29,7 +29,8 @@ export function createLabHub(socketPath: string, reportError: (message: string) 
 
   const agents = createServer((socket) => {
     const chats = new Set<string>()
-    createInterface({ input: socket }).on('line', (line) => {
+    // TEMPORARIO-TESTE
+    createInterface({ input: socket }).on('error', () => {}).on('line', (line) => {
       // Only lab agents know this socket, and they write this type.
       const message: AgentToHub = JSON.parse(line)
       if (message.type === 'state') {
