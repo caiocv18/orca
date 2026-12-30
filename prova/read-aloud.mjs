@@ -1,6 +1,6 @@
 // Prova descartável: sobe o Orca inteiro (laboratório de chat) nesta máquina e usa o Read aloud com a rede de verdade.
 import { spawn, execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, copyFileSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -26,6 +26,13 @@ const motores = () => {
   } catch {
     return 0
   }
+}
+const acharMotor = () => {
+  try {
+    const raiz = path.join(os.homedir(), '.cache', 'orca-chat-lab'); const run = readdirSync(raiz).find((n) => n.startsWith('run-'))
+    const pasta = path.join(raiz, run, 'profile', 'read-aloud-engine'); const hash = readdirSync(pasta).find((n) => n.length === 64)
+    return path.join(pasta, hash, process.platform === 'win32' ? 'pocket-tts.exe' : 'pocket-tts')
+  } catch { return null }
 }
 /** CDP puro: o connectOverCDP do Playwright pode travar num alvo interno do Electron. */
 async function abrirPagina(cdpUrl) {
@@ -124,6 +131,8 @@ try {
       await limpa(); t = Date.now(); await ler()
       const som = await esperar(() => pagina.evaluate(() => window.__som.length > 0), 30_000, 10)
       const leitura = { primeiro_som_ms: som ? Date.now() - t : null }
+      // Quando o motor ficou desempacotado e conferido, contado do clique: separa isso da 1ª execução do programa.
+      const motor = acharMotor(); if (motor) leitura.motor_pronto_ms = Math.round(statSync(motor).ctimeMs - t)
       leitura.terminou = Boolean(await esperar(() => pagina.evaluate(() => !document.querySelector('button[aria-label="Stop reading"]')), 60_000, 100))
       const blocos = await pagina.evaluate(() => window.__som)
       const amostras = blocos.flatMap((b) => b.dados)
@@ -136,6 +145,15 @@ try {
       c.writeUInt32LE(24_000, 24); c.writeUInt32LE(48_000, 28); c.writeUInt16LE(2, 32); c.writeUInt16LE(16, 34); c.write('data', 36); c.writeUInt32LE(n, 40)
       writeFileSync(path.join(SAIDA, `leitura-${vez}.wav`), Buffer.concat([c, Buffer.from(Int16Array.from(amostras).buffer)]))
       r[`leitura_${vez}`] = leitura; salva(); passo(`leitura ${vez}: ${JSON.stringify(leitura)}`)
+    }
+    // No macOS, a 1ª execução de um programa novo passa pela verificação do sistema: mede o mesmo motor, uma cópia e uma cópia de conteúdo novo.
+    if (process.platform === 'darwin') {
+      const cronometra = (p) => { const t0 = Date.now(); try { execFileSync(p, ['--help'], { stdio: 'ignore' }) } catch (e) { return `erro ${String(e.status ?? e.signal)} em ${Date.now() - t0}` } return Date.now() - t0 }
+      const motor = acharMotor(); const copia = path.join(os.tmpdir(), 'motor-copia'); const nova = path.join(os.tmpdir(), 'motor-nova')
+      copyFileSync(motor, copia); chmodSync(copia, 0o755); copyFileSync(motor, nova); appendFileSync(nova, 'x'); chmodSync(nova, 0o755)
+      r.executar_ms = { ja_usado: cronometra(motor), copia_1a: cronometra(copia), copia_2a: cronometra(copia), conteudo_novo_1a: cronometra(nova), conteudo_novo_2a: cronometra(nova) }
+      try { r.sistema = execFileSync('/bin/sh', ['-c', `log show --last 6m --style compact --predicate 'process == "syspolicyd" OR process == "XprotectService" OR process == "trustd"' 2>/dev/null | grep -iE "pocket|motor-|malware|scan" | cut -c1-230 | tail -25`]).toString().split('\n').filter(Boolean) } catch (e) { r.sistema = [String(e).slice(0, 120)] }
+      salva(); passo(`1ª execução: ${JSON.stringify(r.executar_ms)}`)
     }
     // Quanto o motor leva por segundo de fala, com um texto maior.
     r.ritmo = await pagina.evaluate(async () => {

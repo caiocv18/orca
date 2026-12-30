@@ -14,12 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - os: macos-latest
           - os: macos-15
           - os: macos-15-intel
-          - os: windows-2025
-          - os: windows-2025
-            conta: 王伟
-          - os: windows-11-arm
     runs-on: ${{ matrix.os }}
     timeout-minutes: 50
     env:
